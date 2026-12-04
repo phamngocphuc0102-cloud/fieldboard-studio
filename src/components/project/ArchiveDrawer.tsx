@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Archive, Calendar, RotateCcw, Trash2, X } from 'lucide-react';
 import type { Column, ProjectRole, Task } from '@/lib/types';
 import { ConfirmDialog } from '@/components/studio/ConfirmDialog';
@@ -33,18 +33,24 @@ export function ArchiveDrawer({
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !deleteTarget) {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, deleteTarget, onClose]);
+  }, [open, deleteTarget]);
 
   if (!open) return null;
 

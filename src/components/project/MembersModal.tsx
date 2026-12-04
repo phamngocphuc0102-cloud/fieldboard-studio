@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
   Copy,
@@ -46,6 +46,8 @@ export function MembersModal({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const loadInvites = useCallback(async () => {
     if (myRole !== 'leader') return;
@@ -72,12 +74,16 @@ export function MembersModal({
     setStatusMessage(null);
     setLatestInviteUrl(null);
     void loadInvites();
+  }, [open, loadInvites]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, loadInvites]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { History, X } from 'lucide-react';
 import type { ActivityLog } from '@/lib/types';
 import { UserAvatar } from '@/components/studio/UserAvatar';
@@ -16,14 +16,17 @@ interface ActivityDrawerProps {
 }
 
 export function ActivityDrawer({ open, activities, onClose }: ActivityDrawerProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

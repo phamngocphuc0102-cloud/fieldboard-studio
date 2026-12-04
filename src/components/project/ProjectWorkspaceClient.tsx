@@ -189,11 +189,11 @@ export function ProjectWorkspaceClient({
     [selectedTaskId, tasks]
   );
 
-  const openTaskModal = (task: Task) => {
+  const openTaskModal = useCallback((task: Task) => {
     setSelectedTaskId(task.id);
-  };
+  }, []);
 
-  const closeTaskModal = () => {
+  const closeTaskModal = useCallback(() => {
     setSelectedTaskId(null);
     if (searchParams.get('task')) {
       const basePath =
@@ -204,7 +204,12 @@ export function ProjectWorkspaceClient({
           : `/projects/${project.id}/calendar`;
       router.replace(basePath, { scroll: false });
     }
-  };
+  }, [searchParams, view, project.id, router]);
+
+  const closeCreateTask = useCallback(() => setCreateTaskOpen(false), []);
+  const closeMembers = useCallback(() => setMembersOpen(false), []);
+  const closeArchive = useCallback(() => setArchiveOpen(false), []);
+  const closeActivity = useCallback(() => setActivityOpen(false), []);
 
   const handlePersistMoveTask = async (
     taskId: string,
@@ -381,7 +386,7 @@ export function ProjectWorkspaceClient({
         projectId={project.id}
         columns={columns}
         members={members}
-        onClose={() => setCreateTaskOpen(false)}
+        onClose={closeCreateTask}
         onCreated={(task) => {
           upsertTask(task);
           broadcastProjectSync(project.id);
@@ -424,7 +429,7 @@ export function ProjectWorkspaceClient({
         members={members}
         currentUser={currentUser}
         myRole={myRole}
-        onClose={() => setMembersOpen(false)}
+        onClose={closeMembers}
         onMembersChanged={(nextMembers) => {
           setMembers(nextMembers);
           broadcastProjectSync(project.id);
@@ -436,7 +441,7 @@ export function ProjectWorkspaceClient({
         archivedTasks={archivedTasks}
         columns={columns}
         myRole={myRole}
-        onClose={() => setArchiveOpen(false)}
+        onClose={closeArchive}
         onRestored={(restoredTask) => {
           upsertTask({ ...restoredTask, isArchived: false });
           broadcastProjectSync(project.id);
@@ -451,7 +456,7 @@ export function ProjectWorkspaceClient({
       <ActivityDrawer
         open={activityOpen}
         activities={activities}
-        onClose={() => setActivityOpen(false)}
+        onClose={closeActivity}
       />
 
       <ConfirmDialog

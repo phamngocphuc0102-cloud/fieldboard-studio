@@ -77,25 +77,33 @@ export function CardDetailModal({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingTask, setDeletingTask] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (task) {
+      setError(null);
+    }
+  }, [task?.id]);
 
   useEffect(() => {
     if (task) {
       setTitle(task.title);
       setDescription(task.description);
-      setError(null);
     }
   }, [task?.id, task?.title, task?.description]);
 
+  const hasTask = Boolean(task);
   useEffect(() => {
-    if (!task) return;
+    if (!hasTask) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !confirmDeleteOpen) {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [task, confirmDeleteOpen, onClose]);
+  }, [hasTask, confirmDeleteOpen]);
 
   if (!task) return null;
 

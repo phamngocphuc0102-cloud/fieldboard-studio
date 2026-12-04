@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import type { Column, Member, Task, TaskPriority } from '@/lib/types';
 import {
@@ -28,7 +28,10 @@ export function CreateTaskModal({
   onClose,
   onCreated,
 }: CreateTaskModalProps) {
-  const sortedColumns = [...columns].sort((a, b) => a.position - b.position);
+  const sortedColumns = useMemo(
+    () => [...columns].sort((a, b) => a.position - b.position),
+    [columns]
+  );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [columnId, setColumnId] = useState(sortedColumns[0]?.id ?? '');
@@ -39,22 +42,29 @@ export function CreateTaskModal({
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (open) {
-      setColumnId((prev) => prev || sortedColumns[0]?.id || '');
       setError(null);
     }
-  }, [open, sortedColumns]);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && !columnId && sortedColumns[0]?.id) {
+      setColumnId(sortedColumns[0].id);
+    }
+  }, [open, columnId, sortedColumns]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape' && !submitting) onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, submitting, onClose]);
+  }, [open, submitting]);
 
   if (!open) return null;
 

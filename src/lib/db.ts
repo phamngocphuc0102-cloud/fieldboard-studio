@@ -188,14 +188,48 @@ export function ensureSchema(): Promise<void> {
   if (!globalForPg.__fieldboardInitPromise) {
     globalForPg.__fieldboardInitPromise = (async () => {
       const pool = getPool();
+
+      const checkRes = await pool.query<{
+        has_users: boolean;
+        has_att: boolean;
+        has_notif: boolean;
+        has_invites: boolean;
+      }>(`
+        SELECT
+          (to_regclass('public.users') IS NOT NULL) AS has_users,
+          (to_regclass('public.task_attachments') IS NOT NULL) AS has_att,
+          (to_regclass('public.notifications') IS NOT NULL) AS has_notif,
+          (to_regclass('public.project_invites') IS NOT NULL) AS has_invites
+      `);
+      const checkRow = checkRes.rows[0];
+
+      if (
+        checkRow?.has_users &&
+        checkRow.has_att &&
+        checkRow.has_notif &&
+        checkRow.has_invites
+      ) {
+        const seedRes = await pool.query<{ has_seed: boolean }>(
+          `SELECT EXISTS(SELECT 1 FROM public.users LIMIT 1) AS has_seed`
+        );
+        if (seedRes.rows[0]?.has_seed) {
+          return;
+        }
+      }
+
       const client = await pool.connect();
       try {
-        await client.query('SELECT pg_advisory_lock(948270)');
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(948270)');
+        await client.query(SCHEMA_SQL);
+        await client.query('COMMIT');
+      } catch (err) {
         try {
-          await client.query(SCHEMA_SQL);
-        } finally {
-          await client.query('SELECT pg_advisory_unlock(948270)');
+          await client.query('ROLLBACK');
+        } catch {
+          // ignore rollback failure
         }
+        throw err;
       } finally {
         client.release();
       }

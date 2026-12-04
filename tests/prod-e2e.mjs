@@ -179,7 +179,7 @@ async function saveShot(page, filename) {
   return fullPath;
 }
 
-async function cleanupNeonTestData(pool, { qaEmail, pendingEmail, inviteTokens }) {
+async function cleanupNeonTestData(pool, { qaEmail, pendingEmail, inviteTokens, testStartIso }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -207,8 +207,10 @@ async function cleanupNeonTestData(pool, { qaEmail, pendingEmail, inviteTokens }
 
     await client.query(
       `DELETE FROM public.project_invites
-       WHERE LOWER(email) = $1 OR LOWER(email) LIKE 'pending.%@gmail.com'`,
-      [pendingEmail.toLowerCase()]
+       WHERE LOWER(email) = $1
+          OR LOWER(email) LIKE 'pending.%@gmail.com'
+          OR created_at >= $2`,
+      [pendingEmail.toLowerCase(), testStartIso]
     );
     if (inviteTokens.length > 0) {
       await client.query('DELETE FROM public.project_invites WHERE token = ANY($1::text[])', [
@@ -240,6 +242,7 @@ async function cleanupNeonTestData(pool, { qaEmail, pendingEmail, inviteTokens }
 }
 
 async function run() {
+  const testStartIso = new Date().toISOString();
   const ts = Date.now();
   const qaEmail = `qa.test.${ts}@gmail.com`;
   const qaName = 'Người dùng Gmail Thử nghiệm';
@@ -665,9 +668,13 @@ async function run() {
     await page2.locator('#auth-email').fill(qaEmail);
     await page2.locator('#auth-password').fill('TestPass123!');
     await Promise.all([
-      page2.waitForURL('**/dashboard'),
+      page2.waitForResponse(
+        (r) => r.url().includes('/api/auth/login') && r.request().method() === 'POST' && r.status() === 200
+      ),
+      page2.waitForURL('**/dashboard', { waitUntil: 'commit' }),
       page2.getByRole('button', { name: 'Vào bảng làm việc' }).click(),
     ]);
+    await page2.getByRole('heading', { name: 'Tổng quan công việc' }).waitFor({ state: 'visible' });
 
     await page2.goto(shareInviteUrl, { waitUntil: 'networkidle' });
     await page2.getByRole('heading', { name: 'Ra mắt FieldBoard v1.0' }).waitFor({ state: 'visible' });
@@ -797,6 +804,7 @@ async function run() {
       qaEmail,
       pendingEmail,
       inviteTokens,
+      testStartIso,
     }).catch((err) => ({ error: err.message }));
     console.log('\nNeon DB Cleanup:', JSON.stringify(cleanupInfo));
     await pool.end();

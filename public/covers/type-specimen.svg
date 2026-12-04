@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" width="640" height="240" fill="none">
+  <rect width="640" height="240" fill="#F3F6F8"/>
+  <line x1="28" y1="54" x2="612" y2="54" stroke="#EA6C1E" stroke-width="1"/>
+  <line x1="28" y1="92" x2="612" y2="92" stroke="#EA6C1E" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="28" y1="168" x2="612" y2="168" stroke="#EA6C1E" stroke-width="1.2"/>
+  <line x1="28" y1="196" x2="612" y2="196" stroke="#142133" stroke-opacity="0.25" stroke-width="1"/>
+  <line x1="184" y1="36" x2="184" y2="210" stroke="#142133" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="360" y1="36" x2="360" y2="210" stroke="#142133" stroke-opacity="0.2" stroke-width="1"/>
+  <line x1="512" y1="36" x2="512" y2="210" stroke="#142133" stroke-opacity="0.2" stroke-width="1"/>
+  <text x="48" y="168" fill="#142133" font-family="Georgia, serif" font-size="118" font-weight="400" letter-spacing="-2">Aa</text>
+  <text x="210" y="168" fill="#142133" font-family="Georgia, serif" font-size="118" font-weight="400" letter-spacing="-2">Gg</text>
+  <text x="384" y="168" fill="#142133" fill-opacity="0.82" font-family="system-ui, sans-serif" font-size="96" font-weight="500" letter-spacing="-2">01</text>
+  <rect x="44" y="54" width="140" height="114" stroke="#EA6C1E" stroke-width="1" stroke-opacity="0.55"/>
+  <circle cx="44" cy="54" r="2.5" fill="#EA6C1E"/>
+  <circle cx="184" cy="168" r="2.5" fill="#EA6C1E"/>
+  <text x="524" y="48" fill="#142133" font-family="system-ui, sans-serif" font-size="10" font-weight="500">CAP 720</text>
+  <text x="524" y="86" fill="#142133" fill-opacity="0.7" font-family="system-ui, sans-serif" font-size="10">X-H 512</text>
+  <text x="524" y="162" fill="#EA6C1E" font-family="system-ui, sans-serif" font-size="10" font-weight="500">BASE 000</text>
+</svg>

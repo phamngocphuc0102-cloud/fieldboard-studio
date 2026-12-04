@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { ArrowRight, KeyRound, Loader2, MailCheck, ShieldCheck, UserPlus } from 'lucide-react';
 import { neonAuthClient } from '@/lib/auth-client';
 import { GoogleGLogo } from './GoogleGLogo';
 import {
   clearPendingAuthRedirect,
+  formatGoogleOAuthError,
   readPendingAuthRedirect,
   sanitizeNextPath,
   savePendingAuthRedirect,
@@ -15,7 +16,6 @@ import {
 type AuthMode = 'login' | 'register';
 
 export function LoginClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -84,8 +84,7 @@ export function LoginClient() {
           const target = data.joinedProjectId
             ? `/projects/${encodeURIComponent(data.joinedProjectId)}/board`
             : effectiveNext || '/dashboard';
-          router.replace(target);
-          router.refresh();
+          window.location.replace(target);
         } catch {
           if (!cancelled) {
             setError('Lỗi kết nối khi đồng bộ phiên Google.');
@@ -98,20 +97,16 @@ export function LoginClient() {
         cancelled = true;
       };
     }
-  }, [searchParams, router]);
+  }, [searchParams]);
 
   const navigateAfterAuth = (joinedProjectId?: string | null) => {
     const stored = readPendingAuthRedirect();
     const resolvedNext = nextPath || stored.next;
     clearPendingAuthRedirect();
-    if (joinedProjectId) {
-      router.push(`/projects/${encodeURIComponent(joinedProjectId)}/board`);
-    } else if (resolvedNext) {
-      router.push(resolvedNext);
-    } else {
-      router.push('/dashboard');
-    }
-    router.refresh();
+    const target = joinedProjectId
+      ? `/projects/${encodeURIComponent(joinedProjectId)}/board`
+      : resolvedNext || '/dashboard';
+    window.location.assign(target);
   };
 
   const handleGoogleLogin = async () => {
@@ -125,10 +120,7 @@ export function LoginClient() {
         errorCallbackURL: '/login?oauth=google_error',
       });
       if (result && 'error' in result && result.error) {
-        setError(
-          result.error.message ||
-            'Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.'
-        );
+        setError(formatGoogleOAuthError(result.error));
         setGoogleLoading(false);
         return;
       }
@@ -138,8 +130,8 @@ export function LoginClient() {
           window.location.href = maybeUrl;
         }
       }
-    } catch {
-      setError('Không thể kết nối dịch vụ đăng nhập Google (Gmail).');
+    } catch (err) {
+      setError(formatGoogleOAuthError(err));
       setGoogleLoading(false);
     }
   };

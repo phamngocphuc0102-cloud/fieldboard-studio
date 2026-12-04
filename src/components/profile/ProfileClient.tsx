@@ -50,8 +50,7 @@ export function ProfileClient({ initialUser }: ProfileClientProps) {
     setLoggingOut(true);
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
-      router.push('/login');
-      router.refresh();
+      window.location.assign('/login');
     } finally {
       setLoggingOut(false);
     }

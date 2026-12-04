@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -17,7 +16,10 @@ import {
 import type { InvitePreview, User } from '@/lib/types';
 import { neonAuthClient } from '@/lib/auth-client';
 import { GoogleGLogo } from '@/components/auth/GoogleGLogo';
-import { savePendingAuthRedirect } from '@/components/auth/authStorage';
+import {
+  formatGoogleOAuthError,
+  savePendingAuthRedirect,
+} from '@/components/auth/authStorage';
 
 interface InviteClientProps {
   token: string;
@@ -25,7 +27,6 @@ interface InviteClientProps {
 }
 
 export function InviteClient({ token, currentUser }: InviteClientProps) {
-  const router = useRouter();
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -85,8 +86,7 @@ export function InviteClient({ token, currentUser }: InviteClientProps) {
         setActionError(data.error ?? 'Không thể tham gia dự án lúc này.');
         return;
       }
-      router.push(`/projects/${encodeURIComponent(data.projectId)}/board`);
-      router.refresh();
+      window.location.assign(`/projects/${encodeURIComponent(data.projectId)}/board`);
     } catch {
       setActionError('Lỗi kết nối khi xác nhận tham gia dự án.');
     } finally {
@@ -110,9 +110,7 @@ export function InviteClient({ token, currentUser }: InviteClientProps) {
         errorCallbackURL: `/login?invite=${encodeURIComponent(token)}&oauth=google_error`,
       });
       if (result && 'error' in result && result.error) {
-        setActionError(
-          result.error.message || 'Không thể khởi tạo đăng nhập Google.'
-        );
+        setActionError(formatGoogleOAuthError(result.error));
         setGoogleBusy(false);
         return;
       }
@@ -122,16 +120,15 @@ export function InviteClient({ token, currentUser }: InviteClientProps) {
           window.location.href = maybeUrl;
         }
       }
-    } catch {
-      setActionError('Không thể kết nối đăng nhập Google (Gmail).');
+    } catch (err) {
+      setActionError(formatGoogleOAuthError(err));
       setGoogleBusy(false);
     }
   };
 
   const handleSwitchAccount = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.push(`/login?invite=${encodeURIComponent(token)}`);
-    router.refresh();
+    window.location.assign(`/login?invite=${encodeURIComponent(token)}`);
   };
 
   const restrictedMismatch =

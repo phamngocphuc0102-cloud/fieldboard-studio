@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import {
   clearPendingAuthRedirect,
@@ -11,7 +11,6 @@ import {
 } from './authStorage';
 
 export function AuthCallbackClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [statusText, setStatusText] = useState('Đang xác thực phiên Google (Gmail)...');
@@ -65,12 +64,11 @@ export function AuthCallbackClient() {
         ? `/projects/${encodeURIComponent(data.joinedProjectId)}/board`
         : nextPath || '/dashboard';
 
-      router.replace(target);
-      router.refresh();
+      window.location.replace(target);
     } catch {
       setError('Không thể kết nối máy chủ để hoàn tất đăng nhập Google.');
     }
-  }, [searchParams, router]);
+  }, [searchParams]);
 
   useEffect(() => {
     void runSync();

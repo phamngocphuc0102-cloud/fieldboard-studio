@@ -53,3 +53,21 @@ export function clearPendingAuthRedirect(): void {
     // Ignore storage errors
   }
 }
+
+export function formatGoogleOAuthError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+      ? err.code
+      : '';
+  const message =
+    err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+      ? err.message
+      : typeof err === 'string'
+      ? err
+      : '';
+  const combined = `${code} ${message}`.trim();
+  if (/invalid[_\s-]?origin|trusted[_\s-]?domain/i.test(combined)) {
+    return 'Domain này chưa được thêm vào Trusted Domains trên Neon Auth Console — bạn có thể thêm domain tại Auth → Configuration → Domains trên Neon hoặc đăng ký trực tiếp bằng Gmail & mật khẩu ngay ở tab bên cạnh.';
+  }
+  return message || 'Không thể khởi tạo đăng nhập Google. Vui lòng thử lại.';
+}

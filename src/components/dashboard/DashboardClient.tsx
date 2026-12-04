@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
   Calendar,
@@ -30,7 +29,6 @@ interface DashboardClientProps {
 }
 
 export function DashboardClient({ initialData }: DashboardClientProps) {
-  const router = useRouter();
   const [data, setData] = useState<DashboardData>(initialData);
   const [activeTaskTab, setActiveTaskTab] = useState<'assigned' | 'delegated'>('assigned');
   const [createOpen, setCreateOpen] = useState(false);
@@ -47,7 +45,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
   const refreshDashboard = async () => {
     const res = await fetch('/api/dashboard', { cache: 'no-store' });
     if (res.status === 401) {
-      router.push('/login');
+      window.location.assign('/login');
       return;
     }
     if (res.ok) {
@@ -60,8 +58,7 @@ export function DashboardClient({ initialData }: DashboardClientProps) {
     setLoggingOut(true);
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
-      router.push('/login');
-      router.refresh();
+      window.location.assign('/login');
     } finally {
       setLoggingOut(false);
     }

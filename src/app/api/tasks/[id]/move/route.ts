@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/db';
+import { query, withTransaction } from '@/lib/db';
 import { requireProjectMember, requireUser } from '@/lib/auth';
 import { getTaskById } from '@/lib/queries';
 import { logActivity } from '@/lib/activity';
@@ -51,6 +51,35 @@ export async function PATCH(
       'UPDATE public.tasks SET column_id = $1, position = $2, updated_at = $3 WHERE id = $4',
       [targetColumnId, targetPosition, updatedAt, id]
     );
+
+    // Automatically rebalance Fractional Indexing coordinates when precision narrows
+    const colRowsRes = await query<{ id: string; position: number }>(
+      `SELECT id, position FROM public.tasks
+       WHERE project_id = $1 AND column_id = $2 AND is_archived = FALSE
+       ORDER BY position ASC, created_at ASC`,
+      [existing.projectId, targetColumnId]
+    );
+    const colRows = colRowsRes.rows;
+    let needsRebalance = Math.abs(targetPosition) > 1e12;
+    if (!needsRebalance) {
+      for (let i = 0; i < colRows.length - 1; i++) {
+        if (Math.abs(Number(colRows[i + 1].position) - Number(colRows[i].position)) < 1e-6) {
+          needsRebalance = true;
+          break;
+        }
+      }
+    }
+
+    if (needsRebalance && colRows.length > 0) {
+      await withTransaction(async (client) => {
+        for (let i = 0; i < colRows.length; i++) {
+          await client.query('UPDATE public.tasks SET position = $1 WHERE id = $2', [
+            (i + 1) * 1000,
+            colRows[i].id,
+          ]);
+        }
+      });
+    }
 
     await query('UPDATE public.projects SET updated_at = $1 WHERE id = $2', [
       updatedAt,

@@ -2,7 +2,7 @@
 
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, CheckSquare, MessageSquare, Paperclip } from 'lucide-react';
+import { Archive, Calendar, CheckCircle2, CheckSquare, MessageSquare, Paperclip } from 'lucide-react';
 import type { Task } from '@/lib/types';
 import { AvatarStack } from '@/components/studio/UserAvatar';
 import {
@@ -16,6 +16,9 @@ interface TaskCardProps {
   isDoneColumn: boolean;
   onSelect: (task: Task) => void;
   isOverlay?: boolean;
+  canQuickComplete?: boolean;
+  onQuickComplete?: (task: Task) => void;
+  onQuickArchive?: (task: Task) => void;
 }
 
 export function TaskCard({
@@ -23,6 +26,9 @@ export function TaskCard({
   isDoneColumn,
   onSelect,
   isOverlay = false,
+  canQuickComplete = false,
+  onQuickComplete,
+  onQuickArchive,
 }: TaskCardProps) {
   const {
     attributes,
@@ -87,7 +93,44 @@ export function TaskCard({
         </div>
       )}
 
-      <div className="p-3.5">
+      <div className="p-3.5 relative">
+        {!isOverlay && ((canQuickComplete && !isDoneColumn && onQuickComplete) || onQuickArchive) && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1 rounded-[3px] border border-[var(--color-rule)] bg-[var(--color-paper-hi)]/95 px-1 py-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+          >
+            {canQuickComplete && !isDoneColumn && onQuickComplete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuickComplete(task);
+                }}
+                title="Đánh dấu hoàn thành"
+                aria-label={`Hoàn thành nhanh ${task.title}`}
+                className="rounded-[2px] p-1 text-[var(--color-muted)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {onQuickArchive && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuickArchive(task);
+                }}
+                title="Lưu trữ thẻ nhanh"
+                aria-label={`Lưu trữ nhanh ${task.title}`}
+                className="rounded-[2px] p-1 text-[var(--color-muted)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
+              >
+                <Archive className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-1.5 mb-2">
           <span
             className={`inline-flex items-center rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium ${priorityMeta.borderClass} ${priorityMeta.bgClass} ${priorityMeta.textClass}`}

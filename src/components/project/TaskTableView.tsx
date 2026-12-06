@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Calendar, CheckSquare } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Calendar, CheckSquare, Download } from 'lucide-react';
 import type { Column, Task } from '@/lib/types';
 import { AvatarStack } from '@/components/studio/UserAvatar';
 import {
@@ -23,6 +23,7 @@ const PRIORITY_WEIGHT: Record<Task['priority'], number> = {
 };
 
 interface TaskTableViewProps {
+  projectName?: string;
   columns: Column[];
   allTasks: Task[];
   filteredTasks: Task[];
@@ -36,7 +37,16 @@ interface TaskTableViewProps {
   ) => Promise<void>;
 }
 
+function escapeCsvCell(val: string): string {
+  const str = val.replace(/\r?\n/g, ' ');
+  if (/[",]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function TaskTableView({
+  projectName = 'fieldboard',
   columns,
   allTasks,
   filteredTasks,
@@ -116,8 +126,76 @@ export function TaskTableView({
     );
   };
 
+  const handleExportCsv = () => {
+    const header = [
+      'Tiêu đề',
+      'Trạng thái',
+      'Ưu tiên',
+      'Nhãn',
+      'Người phụ trách',
+      'Người giao',
+      'Checklist',
+      'Hạn chót',
+    ];
+    const lines = [header.map(escapeCsvCell).join(',')];
+    for (const task of sortedTasks) {
+      const col = columnMap.get(task.columnId);
+      const priorityLabel = PRIORITY_META[task.priority].label;
+      const assignees = task.assignees.map((a) => a.user.fullName).join('; ');
+      const delegators = Array.from(
+        new Set(task.assignees.map((a) => a.assignedByName).filter(Boolean))
+      ).join('; ');
+      const checklistDone = task.checklists.filter((c) => c.isDone).length;
+      const checklistStr =
+        task.checklists.length > 0 ? `${checklistDone}/${task.checklists.length}` : '';
+      const dueStr = task.dueDate ? formatShortDate(task.dueDate) : '';
+      lines.push(
+        [
+          task.title,
+          col?.title ?? '',
+          priorityLabel,
+          task.labels.join('; '),
+          assignees,
+          delegators,
+          checklistStr,
+          dueStr,
+        ]
+          .map((c) => escapeCsvCell(String(c)))
+          .join(',')
+      );
+    }
+    const bom = '\uFEFF';
+    const blob = new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const slug =
+      projectName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-|-$/g, '') || 'fieldboard';
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}-tasks.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-[var(--color-muted)] tabular-nums">
+          Hiển thị {sortedTasks.length} công việc
+        </span>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={sortedTasks.length === 0}
+          className="studio-btn min-h-[34px] px-3 text-xs disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>Xuất CSV</span>
+        </button>
+      </div>
+
       <div className="overflow-x-auto rounded-[3px] border border-[var(--color-ink)] bg-[var(--color-paper-hi)]">
         <table className="w-full border-collapse text-left font-body text-sm">
           <thead>

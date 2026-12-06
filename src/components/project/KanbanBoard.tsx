@@ -39,6 +39,10 @@ interface KanbanBoardProps {
   onCreateColumn: (title: string) => Promise<void>;
   onRenameColumn: (columnId: string, title: string) => Promise<void>;
   onRequestDeleteColumn: (column: Column) => void;
+  onMoveColumn?: (columnId: string, direction: 'left' | 'right') => Promise<void>;
+  onUpdateWipLimit?: (columnId: string, wipLimit: number | null) => Promise<void>;
+  onQuickCompleteTask?: (task: Task) => void;
+  onQuickArchiveTask?: (task: Task) => void;
 }
 
 export function KanbanBoard({
@@ -53,6 +57,10 @@ export function KanbanBoard({
   onCreateColumn,
   onRenameColumn,
   onRequestDeleteColumn,
+  onMoveColumn,
+  onUpdateWipLimit,
+  onQuickCompleteTask,
+  onQuickArchiveTask,
 }: KanbanBoardProps) {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const snapshotRef = useRef<Task[] | null>(null);
@@ -73,6 +81,11 @@ export function KanbanBoard({
   const sortedColumns = useMemo(
     () => [...columns].sort((a, b) => a.position - b.position),
     [columns]
+  );
+
+  const doneColumnId = useMemo(
+    () => sortedColumns.find((c) => DONE_REGEX.test(c.title))?.id ?? null,
+    [sortedColumns]
   );
 
   const visibleTaskIds = useMemo(
@@ -257,17 +270,24 @@ export function KanbanBoard({
         onDragCancel={handleDragCancel}
       >
         <div className="flex items-start gap-4 overflow-x-auto pb-4">
-          {sortedColumns.map((col) => (
+          {sortedColumns.map((col, idx) => (
             <KanbanColumn
               key={col.id}
               column={col}
+              columnIndex={idx}
+              totalColumns={sortedColumns.length}
               tasks={tasksByColumn.get(col.id) ?? []}
               myRole={myRole}
               isDoneColumn={DONE_REGEX.test(col.title)}
+              doneColumnId={doneColumnId}
               onSelectTask={onSelectTask}
               onQuickCreateTask={onQuickCreateTask}
               onRenameColumn={onRenameColumn}
               onRequestDeleteColumn={onRequestDeleteColumn}
+              onMoveColumn={onMoveColumn}
+              onUpdateWipLimit={onUpdateWipLimit}
+              onQuickCompleteTask={onQuickCompleteTask}
+              onQuickArchiveTask={onQuickArchiveTask}
             />
           ))}
 

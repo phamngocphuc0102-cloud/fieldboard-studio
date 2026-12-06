@@ -11,6 +11,7 @@ import {
   Plus,
   Radio,
   Search,
+  Settings,
   Table2,
   Users,
   X,
@@ -39,6 +40,7 @@ interface ProjectHeaderProps {
   onOpenMembers: () => void;
   onOpenArchive: () => void;
   onOpenActivity: () => void;
+  onOpenSettings?: () => void;
   onOpenCreateTask: () => void;
   realtimeStatus: RealtimeStatus;
 }
@@ -55,6 +57,7 @@ export function ProjectHeader({
   onOpenMembers,
   onOpenArchive,
   onOpenActivity,
+  onOpenSettings,
   onOpenCreateTask,
   realtimeStatus,
 }: ProjectHeaderProps) {
@@ -69,7 +72,7 @@ export function ProjectHeader({
         return;
       }
 
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase() ?? '';
         const isTyping =
@@ -78,16 +81,21 @@ export function ProjectHeader({
           tag === 'select' ||
           Boolean(target?.isContentEditable);
         if (!isTyping) {
-          e.preventDefault();
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
+          if (e.key === '/') {
+            e.preventDefault();
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+          } else if (e.key.toLowerCase() === 'n' && !document.querySelector('[role="dialog"]')) {
+            e.preventDefault();
+            onOpenCreateTask();
+          }
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [onOpenCreateTask]);
 
   const hasActiveFilters =
     Boolean(filters.search.trim()) ||
@@ -234,6 +242,18 @@ export function ProjectHeader({
               <History className="h-3.5 w-3.5" />
               <span>Nhật ký</span>
             </button>
+
+            {myRole === 'leader' && onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                title="Cài đặt bảng dự án"
+                className="studio-btn min-h-[38px] px-3 text-xs"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                <span>Cài đặt</span>
+              </button>
+            )}
 
             <button
               type="button"

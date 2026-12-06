@@ -27,6 +27,7 @@ import { CreateTaskModal } from './CreateTaskModal';
 import { MembersModal } from './MembersModal';
 import { ActivityDrawer } from './ActivityDrawer';
 import { ArchiveDrawer } from './ArchiveDrawer';
+import { ProjectSettingsModal } from './ProjectSettingsModal';
 
 const DONE_REGEX = /hoàn thành|hoàn tất|done|xong|completed/i;
 
@@ -68,6 +69,7 @@ export function ProjectWorkspaceClient({
   const [membersOpen, setMembersOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleteColTarget, setDeleteColTarget] = useState<Column | null>(null);
   const [deletingCol, setDeletingCol] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -311,6 +313,100 @@ export function ProjectWorkspaceClient({
     }
   };
 
+  const handleMoveColumn = async (columnId: string, direction: 'left' | 'right') => {
+    const sorted = [...columns].sort((a, b) => a.position - b.position);
+    const idx = sorted.findIndex((c) => c.id === columnId);
+    if (idx === -1) return;
+    const targetIdx = direction === 'left' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= sorted.length) return;
+
+    const withoutCurrent = sorted.filter((c) => c.id !== columnId);
+    const prevCol = targetIdx > 0 ? withoutCurrent[targetIdx - 1] : undefined;
+    const nextCol = targetIdx < withoutCurrent.length ? withoutCurrent[targetIdx] : undefined;
+    let newPos = 1000;
+    if (prevCol && nextCol) {
+      newPos = (prevCol.position + nextCol.position) / 2;
+    } else if (prevCol) {
+      newPos = prevCol.position + 1000;
+    } else if (nextCol) {
+      newPos = nextCol.position > 1 ? nextCol.position / 2 : nextCol.position - 1000;
+    }
+
+    const rollbackCols = columns;
+    setErrorBanner(null);
+    setColumns((prev) =>
+      prev.map((c) => (c.id === columnId ? { ...c, position: newPos } : c))
+    );
+    try {
+      const res = await fetch(`/api/columns/${encodeURIComponent(columnId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ position: newPos }),
+      });
+      const data = (await res.json()) as { column?: Column; error?: string };
+      if (!res.ok || !data.column) {
+        setColumns(rollbackCols);
+        setErrorBanner(data.error ?? 'Không thể di chuyển vị trí danh sách.');
+        return;
+      }
+      setColumns((prev) => prev.map((c) => (c.id === columnId ? data.column! : c)));
+      broadcastProjectSync(project.id);
+    } catch {
+      setColumns(rollbackCols);
+      setErrorBanner('Mất kết nối khi đổi thứ tự danh sách.');
+    }
+  };
+
+  const handleUpdateWipLimit = async (columnId: string, wipLimit: number | null) => {
+    setErrorBanner(null);
+    const res = await fetch(`/api/columns/${encodeURIComponent(columnId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wipLimit }),
+    });
+    const data = (await res.json()) as { column?: Column; error?: string };
+    if (!res.ok || !data.column) {
+      setErrorBanner(data.error ?? 'Không thể cập nhật giới hạn WIP.');
+      return;
+    }
+    setColumns((prev) => prev.map((c) => (c.id === columnId ? data.column! : c)));
+    broadcastProjectSync(project.id);
+  };
+
+  const handleQuickCompleteTask = (task: Task) => {
+    const doneCol = [...columns]
+      .sort((a, b) => a.position - b.position)
+      .find((c) => DONE_REGEX.test(c.title));
+    if (!doneCol || task.columnId === doneCol.id) return;
+    const rollback = tasks;
+    const maxPos = tasks
+      .filter((t) => t.columnId === doneCol.id)
+      .reduce((acc, t) => Math.max(acc, t.position), 0);
+    const nextPos = maxPos + 1000;
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === task.id ? { ...t, columnId: doneCol.id, position: nextPos } : t
+      )
+    );
+    void handlePersistMoveTask(task.id, doneCol.id, nextPos, rollback);
+  };
+
+  const handleQuickArchiveTask = async (task: Task) => {
+    setErrorBanner(null);
+    const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}/archive`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isArchived: true }),
+    });
+    const data = (await res.json()) as { task?: Task; error?: string };
+    if (!res.ok || !data.task) {
+      setErrorBanner(data.error ?? 'Không thể lưu trữ thẻ.');
+      return;
+    }
+    upsertTask({ ...data.task, isArchived: true });
+    broadcastProjectSync(project.id);
+  };
+
   return (
     <div className="min-h-screen bg-[var(--color-paper)]">
       <ProjectHeader
@@ -325,6 +421,7 @@ export function ProjectWorkspaceClient({
         onOpenMembers={() => setMembersOpen(true)}
         onOpenArchive={() => setArchiveOpen(true)}
         onOpenActivity={() => setActivityOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenCreateTask={() => setCreateTaskOpen(true)}
         realtimeStatus={realtimeStatus}
       />
@@ -362,9 +459,14 @@ export function ProjectWorkspaceClient({
             onCreateColumn={handleCreateColumn}
             onRenameColumn={handleRenameColumn}
             onRequestDeleteColumn={(col) => setDeleteColTarget(col)}
+            onMoveColumn={handleMoveColumn}
+            onUpdateWipLimit={handleUpdateWipLimit}
+            onQuickCompleteTask={handleQuickCompleteTask}
+            onQuickArchiveTask={(t) => void handleQuickArchiveTask(t)}
           />
         ) : view === 'table' ? (
           <TaskTableView
+            projectName={project.name}
             columns={columns}
             allTasks={tasks}
             filteredTasks={filteredTasks}
@@ -457,6 +559,16 @@ export function ProjectWorkspaceClient({
         open={activityOpen}
         activities={activities}
         onClose={closeActivity}
+      />
+
+      <ProjectSettingsModal
+        open={settingsOpen}
+        project={project}
+        onClose={() => setSettingsOpen(false)}
+        onUpdated={(nextProject) => {
+          setProject(nextProject);
+          broadcastProjectSync(project.id);
+        }}
       />
 
       <ConfirmDialog

@@ -124,12 +124,12 @@ async function assertPageHealthy(page, label, diagnostics) {
     await document.fonts.ready;
   });
 
-  // Wait for visible/mounted images over WAN to finish decoding (up to 10s)
+  // Wait for visible/mounted images over WAN to finish decoding (up to 20s)
   await page
     .waitForFunction(
-      () => Array.from(document.querySelectorAll('img')).every((img) => img.complete),
+      () => Array.from(document.querySelectorAll('img')).every((img) => img.complete && img.naturalWidth > 0),
       null,
-      { timeout: 10000 }
+      { timeout: 20000 }
     )
     .catch(() => null);
   await page.waitForTimeout(150);
@@ -258,7 +258,7 @@ async function run() {
   const browser = await chromium.launch({
     executablePath: CHROME_PATH,
     headless: true,
-    args: ['--disable-gpu'],
+    args: ['--disable-gpu', '--disable-quic', '--disable-http2'],
   });
 
   const diagnostics = {
